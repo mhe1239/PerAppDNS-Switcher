@@ -1,10 +1,14 @@
 package io.github.mhe1239.dnsswitcher
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -24,6 +28,31 @@ object Prefs {
 
 /** Sets Private DNS to the target mode while a checked app is in front, to the default mode otherwise. */
 class SwitchService : AccessibilityService() {
+    private var foreground = ""
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> apply("")
+                // Without a lock screen, or before it kicks in, turning the screen on is the only signal.
+                Intent.ACTION_SCREEN_ON -> if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) apply(foreground)
+                Intent.ACTION_USER_PRESENT -> apply(foreground)
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        })
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(screenReceiver)
+        super.onDestroy()
+    }
 
     // A killed process never reaches onUnbind, so the target mode may still be set from the last run.
     override fun onServiceConnected() = apply("")
@@ -34,7 +63,8 @@ class SwitchService : AccessibilityService() {
         val cls = event.className?.toString() ?: return
         // Keyboards, toasts and system popups fire this event too; only an activity means an app switch.
         if (!isActivity(pkg, cls)) return
-        apply(pkg)
+        foreground = pkg
+        if (getSystemService(PowerManager::class.java).isInteractive) apply(pkg)
     }
 
     override fun onInterrupt() {}
