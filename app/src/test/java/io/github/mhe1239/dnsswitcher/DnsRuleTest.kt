@@ -18,8 +18,16 @@ class DnsRuleTest {
         assertNull(desiredMode("com.example.other", targets, " "))
     }
 
-    @Test fun targetWinsEvenWithoutHostname() =
-        assertEquals(MODE_AUTO, desiredMode("com.example.target", targets, null))
+    // Entering a checked app must not change the mode when leaving it could not change it back.
+    @Test fun targetIsSkippedWhenDefaultCannotBeRestored() {
+        assertNull(desiredMode("com.example.target", targets, null))
+        assertNull(desiredMode("com.example.target", targets, " ", MODE_HOSTNAME, MODE_OFF))
+    }
+
+    @Test fun modesWithoutHostnameWorkWhenHostnameIsBlank() {
+        assertEquals(MODE_OFF, desiredMode("com.example.target", targets, null, MODE_AUTO, MODE_OFF))
+        assertEquals(MODE_AUTO, desiredMode("com.example.other", targets, null, MODE_AUTO, MODE_OFF))
+    }
 
     @Test fun chosenModesAreUsed() {
         assertEquals(MODE_OFF, desiredMode("com.example.target", targets, "dns.example", MODE_AUTO, MODE_OFF))

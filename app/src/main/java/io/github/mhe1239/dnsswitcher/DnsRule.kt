@@ -15,5 +15,6 @@ fun desiredMode(
 ): String? {
     val mode = if (foregroundPackage in targets) targetMode else defaultMode
     // Hostname mode without a hostname would break DNS, so keep the current setting instead.
-    return if (mode == MODE_HOSTNAME && specifier.isNullOrBlank()) null else mode
+    // The same goes for the target mode when the default is hostname: it could not be undone on leaving the app.
+    return if (specifier.isNullOrBlank() && MODE_HOSTNAME in listOf(mode, defaultMode)) null else mode
 }

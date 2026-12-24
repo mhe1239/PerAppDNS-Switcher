@@ -25,6 +25,9 @@ object Prefs {
 /** Sets Private DNS to the target mode while a checked app is in front, to the default mode otherwise. */
 class SwitchService : AccessibilityService() {
 
+    // A killed process never reaches onUnbind, so the target mode may still be set from the last run.
+    override fun onServiceConnected() = apply("")
+
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
